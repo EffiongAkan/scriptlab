@@ -72,6 +72,22 @@ export const LandingHero: React.FC = () => {
                             <span>Trusted by Professionals</span>
                         </div>
                     </div>
+
+                    <div className="mt-8">
+                        <a
+                            href="https://startupbase.io/products/scriptyn?utm_source=startupbase&utm_medium=badge&utm_campaign=launch-badge-dark"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-block transition-transform hover:scale-105"
+                        >
+                            <img
+                                src="https://statics.startupbase.io/site/badges/launched-on-sb-dark.svg"
+                                alt="Launched on StartupBase"
+                                height={55}
+                                style={{ height: '55px', width: 'auto' }}
+                            />
+                        </a>
+                    </div>
                 </div>
 
                 {/* Floating Mockup Preview */}
