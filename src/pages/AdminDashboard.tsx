@@ -555,7 +555,7 @@ export default function AdminDashboard() {
 
   const handleSendNotification = async (data: any) => {
     try {
-      const { recipients, subject, message, notificationType, actionUrl } = data;
+      const { recipients, recipientDetails, subject, message, notificationType, actionUrl } = data;
       
       // 1. In-App Notifications: Insert directly to bypass potential Edge Function latency/issues
       if (notificationType === 'in-app' || notificationType === 'both') {
@@ -575,30 +575,52 @@ export default function AdminDashboard() {
         if (insertError) throw insertError;
       }
 
-      // 2. Email Notifications: Still needs Edge Function
+      // 2. Email Notifications: Handled via Edge Function with Resend
       if (notificationType === 'email' || notificationType === 'both') {
+        const resolvedDetails = recipientDetails || users
+          .filter(u => recipients.includes(u.id))
+          .map(u => ({ id: u.id, email: u.email, full_name: u.profile?.full_name }));
+
         const response = await supabase.functions.invoke('admin-operations', {
           body: {
             operation: 'send_notification',
-            data: { ...data, notificationType: 'email' } // Force only email in edge function
+            data: { 
+              ...data, 
+              recipientDetails: resolvedDetails,
+              notificationType: 'email' 
+            }
           }
         });
 
         if (response.error) {
           throw response.error;
         }
+
+        if (response.data?.error) {
+          throw new Error(response.data.error + (response.data.message ? `: ${response.data.message}` : ''));
+        }
+
+        if (response.data?.failedCount > 0 && response.data?.sentCount === 0) {
+          const detailMsg = response.data?.details?.errors?.[0]?.error || 'Failed to deliver emails';
+          throw new Error(`Email delivery failed: ${detailMsg}`);
+        }
       }
 
       toast({
         title: "Success",
-        description: "Notification sent successfully"
+        description: `Notification sent successfully to ${recipients.length} user(s)`
       });
+
+      // Refresh notification history
+      fetchNotificationData();
     } catch (error: any) {
+      console.error('Error sending notification:', error);
       toast({
         title: "Error",
         description: error.message || "Failed to send notification",
         variant: "destructive"
       });
+      throw error;
     }
   };
 

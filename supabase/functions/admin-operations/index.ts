@@ -786,7 +786,7 @@ serve(async (req) => {
             })
           }
 
-          const { type, recipients, subject, message, notificationType, actionUrl } = data
+          const { type, recipients = [], recipientDetails = [], subject, message, notificationType, actionUrl } = data
           console.log(`[send_notification] Type: ${type}, Recipients: ${recipients.length}, Subject: "${subject}", Type: ${notificationType}`)
 
           // 1. In-App Notifications
@@ -800,28 +800,249 @@ serve(async (req) => {
               read: false
             }))
 
-            console.log(`[send_notification] Inserting ${notificationEntries.length} entries into notifications table...`)
-            const { data: insertData, error: insertError, count } = await supabaseClient
-              .from('notifications')
-              .insert(notificationEntries)
-              .select()
+            if (notificationEntries.length > 0) {
+              console.log(`[send_notification] Inserting ${notificationEntries.length} entries into notifications table...`)
+              const { data: insertData, error: insertError, count } = await supabaseClient
+                .from('notifications')
+                .insert(notificationEntries)
+                .select()
 
-            if (insertError) {
-              console.error('[send_notification] Insert Error:', JSON.stringify(insertError))
-              throw insertError
+              if (insertError) {
+                console.error('[send_notification] Insert Error:', JSON.stringify(insertError))
+              } else {
+                console.log(`[send_notification] Successfully inserted ${count || notificationEntries.length} notifications.`)
+              }
             }
-            console.log(`[send_notification] Successfully inserted ${count || notificationEntries.length} notifications. Result:`, JSON.stringify(insertData))
           }
 
-          // 2. Email Notifications (Placeholder for actual email service integration)
+          // 2. Email Notifications (Integrated with Resend API)
+          const emailResults = {
+            sent: [] as Array<{ email: string; id: string }>,
+            errors: [] as Array<{ email: string; error: string }>
+          };
+
           if (notificationType === 'email' || notificationType === 'both') {
-            console.log('Email delivery requested for', recipients.length, 'recipients. SMTP/Resend integration would happen here.')
-            // Note: In a production environment, you would use a service like Resend or SendGrid here.
+            const targets: Array<{ email: string; name?: string }> = [];
+            const seenEmails = new Set<string>();
+
+            // 1) From recipientDetails
+            if (Array.isArray(recipientDetails)) {
+              for (const rd of recipientDetails) {
+                if (rd?.email && typeof rd.email === 'string') {
+                  const cleaned = rd.email.trim();
+                  if (cleaned && !seenEmails.has(cleaned.toLowerCase())) {
+                    seenEmails.add(cleaned.toLowerCase());
+                    targets.push({ email: cleaned, name: rd.full_name || rd.name });
+                  }
+                }
+              }
+            }
+
+            // 2) From recipients list (fallback)
+            for (const r of recipients) {
+              if (typeof r === 'string') {
+                if (r.includes('@')) {
+                  const cleaned = r.trim();
+                  if (!seenEmails.has(cleaned.toLowerCase())) {
+                    seenEmails.add(cleaned.toLowerCase());
+                    targets.push({ email: cleaned });
+                  }
+                } else if (r.length > 10) {
+                  try {
+                    const { data: userRec } = await supabaseClient.auth.admin.getUserById(r);
+                    if (userRec?.user?.email) {
+                      const cleaned = userRec.user.email.trim();
+                      if (!seenEmails.has(cleaned.toLowerCase())) {
+                        seenEmails.add(cleaned.toLowerCase());
+                        targets.push({
+                          email: cleaned,
+                          name: userRec.user.user_metadata?.full_name || userRec.user.user_metadata?.name
+                        });
+                      }
+                    }
+                  } catch (lookupErr) {
+                    console.warn(`[send_notification] User ID lookup error for ${r}:`, lookupErr);
+                  }
+                }
+              }
+            }
+
+            console.log(`[send_notification] Delivering emails to ${targets.length} recipient(s):`, targets.map(t => t.email));
+
+            if (targets.length === 0) {
+              return new Response(JSON.stringify({ 
+                error: 'No valid recipient emails found for selected users' 
+              }), {
+                status: 400,
+                headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+              });
+            }
+
+            // Resolve Resend API key
+            let resendApiKey = Deno.env.get('RESEND_API_KEY');
+            if (!resendApiKey) {
+              try {
+                const { data: resendSetting } = await supabaseClient
+                  .from('system_settings')
+                  .select('value')
+                  .eq('key', 'resend_api_key')
+                  .maybeSingle();
+                if (resendSetting?.value) {
+                  resendApiKey = typeof resendSetting.value === 'string' ? resendSetting.value : resendSetting.value?.key;
+                }
+              } catch (e) {
+                console.warn('[send_notification] Could not read resend_api_key from settings:', e);
+              }
+            }
+            if (!resendApiKey) {
+              return new Response(JSON.stringify({
+                error: 'Email service is not configured. Please set RESEND_API_KEY in Supabase secrets or Admin System Settings.'
+              }), {
+                status: 500,
+                headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+              });
+            }
+
+            // Sender configuration using verified domain notify.scriptlap.net
+            let fromAddress = 'Scriptyn <notifications@notify.scriptlap.net>';
+            try {
+              const { data: fromSetting } = await supabaseClient
+                .from('system_settings')
+                .select('value')
+                .eq('key', 'resend_from_email')
+                .maybeSingle();
+              if (fromSetting?.value && typeof fromSetting.value === 'string' && fromSetting.value.trim()) {
+                fromAddress = fromSetting.value.trim();
+              }
+            } catch (e) {
+              // Ignore
+            }
+
+            const formattedMessage = (message || '').replace(/\n/g, '<br/>');
+            const safeSubject = subject || 'Notification from Scriptyn';
+
+            // Resolve target URL - defaults to user's dashboard on www.scriptyn.com
+            let targetUrl = 'https://www.scriptyn.com/dashboard';
+            if (actionUrl && typeof actionUrl === 'string' && actionUrl.trim()) {
+              const trimmedUrl = actionUrl.trim();
+              if (trimmedUrl.startsWith('http://') || trimmedUrl.startsWith('https://')) {
+                targetUrl = trimmedUrl;
+              } else if (trimmedUrl.startsWith('www.')) {
+                targetUrl = `https://${trimmedUrl}`;
+              } else if (trimmedUrl.startsWith('/')) {
+                targetUrl = `https://www.scriptyn.com${trimmedUrl}`;
+              } else {
+                targetUrl = `https://www.scriptyn.com/${trimmedUrl}`;
+              }
+            }
+
+            const actionButtonHtml = `
+              <div style="margin-top: 28px; text-align: center;">
+                <a href="${targetUrl}" 
+                   style="display: inline-block; background-color: #10b981; color: #ffffff !important; text-decoration: none; padding: 13px 32px; border-radius: 8px; font-weight: 600; font-size: 15px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);">
+                  Open in Scriptyn
+                </a>
+              </div>
+            `;
+
+            for (const target of targets) {
+              const greeting = target.name ? `Hello ${target.name},` : 'Hello,';
+              const emailHtml = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${safeSubject}</title>
+</head>
+<body style="margin: 0; padding: 24px 12px; background-color: #0b1120; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #e2e8f0;">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; margin: 0 auto; background-color: #1e293b; border-radius: 12px; overflow: hidden; border: 1px solid #334155;">
+    <tr>
+      <td style="background: linear-gradient(135deg, #059669 0%, #10b981 100%); padding: 24px 32px; text-align: center;">
+        <table border="0" cellspacing="0" cellpadding="0" style="margin: 0 auto;">
+          <tr>
+            <td style="vertical-align: middle; padding-right: 12px;">
+              <img src="https://www.scriptyn.com/brand/logo.png" alt="Scriptyn Logo" width="38" height="38" style="display: block; width: 38px; height: 38px; border-radius: 8px; border: 0;" />
+            </td>
+            <td style="vertical-align: middle;">
+              <span style="color: #ffffff; font-size: 24px; font-weight: 700; letter-spacing: -0.5px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">Scriptyn</span>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding: 32px 32px 24px 32px;">
+        <p style="margin: 0 0 16px 0; font-size: 15px; color: #94a3b8;">${greeting}</p>
+        <h2 style="margin: 0 0 20px 0; font-size: 19px; color: #ffffff; font-weight: 600;">${safeSubject}</h2>
+        <div style="background-color: #0f172a; border-left: 4px solid #10b981; border-radius: 6px; padding: 18px 20px; font-size: 15px; line-height: 1.6; color: #cbd5e1;">
+          ${formattedMessage}
+        </div>
+        ${actionButtonHtml}
+      </td>
+    </tr>
+    <tr>
+      <td style="padding: 20px 32px; background-color: #0f172a; border-top: 1px solid #334155; text-align: center; font-size: 12px; color: #64748b;">
+        <p style="margin: 0 0 6px 0;">This is an official administrative notification from <a href="https://www.scriptyn.com" style="color: #10b981; text-decoration: none;">Scriptyn</a>.</p>
+        <p style="margin: 0;">Please do not reply directly to this automated email.</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+              `;
+
+              try {
+                console.log(`[send_notification] Sending email to ${target.email} from ${fromAddress}`);
+                const resendResponse = await fetch('https://api.resend.com/emails', {
+                  method: 'POST',
+                  headers: {
+                    'Authorization': `Bearer ${resendApiKey}`,
+                    'Content-Type': 'application/json',
+                  },
+                  body: JSON.stringify({
+                    from: fromAddress,
+                    to: [target.email],
+                    subject: safeSubject,
+                    html: emailHtml,
+                  }),
+                });
+
+                const resendData = await resendResponse.json();
+                if (!resendResponse.ok) {
+                  console.error(`[send_notification] Resend API error for ${target.email}:`, resendData);
+                  emailResults.errors.push({ email: target.email, error: resendData.message || 'Resend delivery failed' });
+                } else {
+                  console.log(`[send_notification] Resend success for ${target.email}:`, resendData.id);
+                  emailResults.sent.push({ email: target.email, id: resendData.id });
+                }
+              } catch (sendErr: any) {
+                console.error(`[send_notification] Network error for ${target.email}:`, sendErr);
+                emailResults.errors.push({ email: target.email, error: sendErr.message || 'Network error' });
+              }
+            }
+
+            if (emailResults.sent.length === 0 && emailResults.errors.length > 0) {
+              const firstErr = emailResults.errors[0]?.error || 'Failed to deliver email';
+              return new Response(JSON.stringify({ 
+                error: `Email delivery failed: ${firstErr}`,
+                details: emailResults 
+              }), {
+                status: 500,
+                headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+              });
+            }
           }
 
-          return new Response(JSON.stringify({ success: true, count: recipients.length }), {
+          return new Response(JSON.stringify({ 
+            success: true, 
+            sentCount: emailResults.sent.length,
+            failedCount: emailResults.errors.length,
+            totalRecipients: recipients.length,
+            details: emailResults
+          }), {
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          })
+          });
         } catch (error: any) {
           console.error('Error sending notification:', error)
           return new Response(JSON.stringify({ error: 'Failed to send notification', message: error.message }), {

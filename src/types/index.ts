@@ -149,7 +149,8 @@ export enum ScriptType {
   WEB_SERIES = 'Web Series',
   MUSIC_VIDEO = 'Music Video',
   COMMERCIAL = 'Commercial/Ad',
-  STAGE_PLAY = 'Stage Play'
+  STAGE_PLAY = 'Stage Play',
+  AI_VERTICAL_DRAMA = 'AI Vertical Drama'
 }
 
 // Film Industry Classifications

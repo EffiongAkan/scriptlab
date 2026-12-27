@@ -43,11 +43,12 @@ interface NotificationManagerProps {
   onSendNotification: (data: {
     type: 'individual' | 'bulk';
     recipients: string[];
+    recipientDetails?: Array<{ id: string; email: string; full_name?: string }>;
     subject: string;
     message: string;
     notificationType: 'email' | 'in-app' | 'both';
     actionUrl?: string;
-  }) => void;
+  }) => Promise<void> | void;
   onSaveTemplate: (template: Omit<NotificationTemplate, 'id'>) => void;
 }
 
@@ -64,6 +65,7 @@ export const NotificationManager: React.FC<NotificationManagerProps> = ({
   const [actionUrl, setActionUrl] = useState('');
   const [notificationType, setNotificationType] = useState<'email' | 'in-app' | 'both'>('both');
   const [searchTerm, setSearchTerm] = useState('');
+  const [isSending, setIsSending] = useState(false);
 
   // Template creation
   const [templateName, setTemplateName] = useState('');
@@ -93,7 +95,7 @@ export const NotificationManager: React.FC<NotificationManagerProps> = ({
     }
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!subject.trim() || !message.trim()) {
       toast({
         title: "Error",
@@ -113,23 +115,27 @@ export const NotificationManager: React.FC<NotificationManagerProps> = ({
     }
 
     const type = selectedUsers.length > 1 ? 'bulk' : 'individual';
-    
-    onSendNotification({
-      type,
-      recipients: selectedUsers,
-      subject,
-      message,
-      notificationType,
-      actionUrl
-    });
+    const selectedUserDetails = users.filter(u => selectedUsers.includes(u.id));
 
-    // Reset recipients but keep subject/message if user wants to send again
-    setSelectedUsers([]);
+    try {
+      setIsSending(true);
+      await onSendNotification({
+        type,
+        recipients: selectedUsers,
+        recipientDetails: selectedUserDetails,
+        subject,
+        message,
+        notificationType,
+        actionUrl
+      });
 
-    toast({
-      title: "Success",
-      description: `Notification sent to ${selectedUsers.length} user(s)`
-    });
+      // Clear recipients on successful send
+      setSelectedUsers([]);
+    } catch (error: any) {
+      console.error('Failed to send notification from manager:', error);
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const handleSaveTemplate = () => {
@@ -221,7 +227,7 @@ export const NotificationManager: React.FC<NotificationManagerProps> = ({
                       onChange={() => handleUserToggle(user.id)}
                     />
                     <div>
-                      <div className="font-medium">{user.full_name || 'Unknown'}</div>
+                      <div className="font-medium">{user.full_name || (user.email ? user.email.split('@')[0] : 'User')}</div>
                       <div className="text-sm text-muted-foreground">{user.email}</div>
                     </div>
                   </div>
@@ -292,22 +298,22 @@ export const NotificationManager: React.FC<NotificationManagerProps> = ({
                 <Input
                   value={actionUrl}
                   onChange={(e) => setActionUrl(e.target.value)}
-                  placeholder="e.g. /premium or /editor/..."
+                  placeholder="e.g. /dashboard or /premium (defaults to user dashboard)"
                   className="text-xs"
                 />
                 <p className="text-[10px] text-muted-foreground mt-1">
-                  Users will be redirected here when they click the notification.
+                  Users will be redirected here when they click &apos;Open in Scriptyn&apos; in the email (defaults to user dashboard: /dashboard).
                 </p>
               </div>
 
               <div className="flex gap-2">
                 <Button
                   onClick={handleSend}
-                  disabled={selectedUsers.length === 0}
-                  className="flex-1"
+                  disabled={selectedUsers.length === 0 || isSending}
+                  className="flex-1 bg-naija-green hover:bg-naija-green/90 text-white"
                 >
-                  <Send className="h-4 w-4 mr-2" />
-                  Send to Selected ({selectedUsers.length})
+                  <Send className={`h-4 w-4 mr-2 ${isSending ? 'animate-spin' : ''}`} />
+                  {isSending ? 'Sending Notifications...' : `Send to Selected (${selectedUsers.length})`}
                 </Button>
               </div>
             </CardContent>

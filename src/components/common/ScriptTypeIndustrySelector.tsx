@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScriptType, FilmIndustry } from "@/types";
 import { getIndustryDisplayInfo } from "@/utils/filmIndustryContext";
-import { Film, FileText, Video, ScrollText, ArrowLeft, Tv, Monitor, Music, Megaphone, Theater } from "lucide-react";
+import { Film, FileText, Video, ScrollText, ArrowLeft, Tv, Monitor, Music, Megaphone, Theater, Smartphone } from "lucide-react";
 
 interface ScriptTypeIndustrySelectorProps {
     onSelect: (scriptType: ScriptType, filmIndustry: FilmIndustry) => void;
@@ -22,7 +22,8 @@ const scriptTypeIcons: Record<ScriptType, React.ReactNode> = {
     [ScriptType.WEB_SERIES]: <Monitor className="h-6 w-6" />,
     [ScriptType.MUSIC_VIDEO]: <Music className="h-6 w-6" />,
     [ScriptType.COMMERCIAL]: <Megaphone className="h-6 w-6" />,
-    [ScriptType.STAGE_PLAY]: <Theater className="h-6 w-6" />
+    [ScriptType.STAGE_PLAY]: <Theater className="h-6 w-6" />,
+    [ScriptType.AI_VERTICAL_DRAMA]: <Smartphone className="h-6 w-6" />
 };
 
 const scriptTypeDescriptions: Record<ScriptType, string> = {
@@ -35,7 +36,8 @@ const scriptTypeDescriptions: Record<ScriptType, string> = {
     [ScriptType.WEB_SERIES]: "Online episodic content",
     [ScriptType.MUSIC_VIDEO]: "Visual narrative for music",
     [ScriptType.COMMERCIAL]: "Advertisement or promotional video",
-    [ScriptType.STAGE_PLAY]: "Live theatrical performance"
+    [ScriptType.STAGE_PLAY]: "Live theatrical performance",
+    [ScriptType.AI_VERTICAL_DRAMA]: "Vertical short drama (60-90s) for ReelShort, DramaBox, TikTok"
 };
 
 export const ScriptTypeIndustrySelector: React.FC<ScriptTypeIndustrySelectorProps> = ({ onSelect, onBack }) => {

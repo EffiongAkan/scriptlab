@@ -62,6 +62,10 @@ const structureDefaults: Record<string, { episodeCount: number; suggestion: stri
     PROCEDURAL_WITH_ARC: {
         episodeCount: 13,
         suggestion: "Weekly cases that reset, with personal character arcs evolving across the season."
+    },
+    VERTICAL_DRAMA: {
+        episodeCount: 15,
+        suggestion: "Fast-paced vertical micro-episodes (60-90s). Each episode has a 3-beat arc (Hook -> Turn -> Cliffhanger) designed to compel viewers to swipe to the next episode."
     }
 };
 
@@ -74,9 +78,10 @@ export const SeasonPlanningSelector: React.FC<SeasonPlanningSelectorProps> = ({
     const defaults = structureDefaults[episodicStructure] || structureDefaults.HYBRID;
     const structure = tvSeriesStructures[episodicStructure];
     const isWebSeries = scriptType === ScriptType.WEB_SERIES;
+    const isVerticalDrama = scriptType === ScriptType.AI_VERTICAL_DRAMA;
 
-    // Adjust defaults for Web Series (usually shorter seasons)
-    const initialEpisodeCount = isWebSeries ? Math.min(defaults.episodeCount, 10) : defaults.episodeCount;
+    // Adjust defaults for Web Series / Vertical Drama
+    const initialEpisodeCount = isVerticalDrama ? 15 : isWebSeries ? Math.min(defaults.episodeCount, 10) : defaults.episodeCount;
 
     const [episodeCount, setEpisodeCount] = useState(initialEpisodeCount);
     const [seasonTheme, setSeasonTheme] = useState("");
@@ -114,7 +119,7 @@ export const SeasonPlanningSelector: React.FC<SeasonPlanningSelectorProps> = ({
         if (!seasonTheme.trim()) return;
 
         // For Series, title and genre are required
-        const needsTitleAndGenre = scriptType === ScriptType.TV_SERIES || scriptType === ScriptType.WEB_SERIES;
+        const needsTitleAndGenre = scriptType === ScriptType.TV_SERIES || scriptType === ScriptType.WEB_SERIES || scriptType === ScriptType.AI_VERTICAL_DRAMA;
         if (needsTitleAndGenre && (!scriptTitle.trim() || !selectedGenre)) return;
 
         // Always create episode array based on episodeCount
@@ -140,7 +145,7 @@ export const SeasonPlanningSelector: React.FC<SeasonPlanningSelectorProps> = ({
         setExpandedEpisode(expandedEpisode === episodeNumber ? null : episodeNumber);
     };
 
-    const needsTitleAndGenre = scriptType === ScriptType.TV_SERIES || scriptType === ScriptType.WEB_SERIES;
+    const needsTitleAndGenre = scriptType === ScriptType.TV_SERIES || scriptType === ScriptType.WEB_SERIES || scriptType === ScriptType.AI_VERTICAL_DRAMA;
 
     return (
         <div className="space-y-6">
@@ -148,7 +153,7 @@ export const SeasonPlanningSelector: React.FC<SeasonPlanningSelectorProps> = ({
             <div className="text-center space-y-2">
                 <h3 className="text-lg font-semibold">Season Planning</h3>
                 <p className="text-sm text-muted-foreground">
-                    Plan your {isWebSeries ? 'web series' : 'TV series'} season structure
+                    Plan your {isVerticalDrama ? 'AI vertical drama' : isWebSeries ? 'web series' : 'TV series'} season structure
                 </p>
                 {structure && (
                     <Badge variant="outline" className="mt-2">

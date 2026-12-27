@@ -144,6 +144,7 @@ export const SystemSettingsManager: React.FC<SystemSettingsManagerProps> = ({
                                 {renderApiKeyItem("OpenAI API Key", "openai_api_key")}
                                 {renderApiKeyItem("Anthropic API Key", "anthropic_api_key")}
                                 {renderApiKeyItem("xAI API Key", "xai_api_key")}
+                                {renderApiKeyItem("Resend Email API Key", "resend_api_key")}
                             </div>
 
                             <div className="space-y-4">
@@ -206,6 +207,17 @@ export const SystemSettingsManager: React.FC<SystemSettingsManagerProps> = ({
                                             onBlur={(e) => handleSave('site_name', e.target.value)}
                                         />
                                     </div>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Notification Sender Email</Label>
+                                    <div className="flex gap-2">
+                                        <Input
+                                            placeholder="Scriptyn <notifications@notify.scriptlap.net>"
+                                            defaultValue={settings.resend_from_email || 'Scriptyn <notifications@notify.scriptlap.net>'}
+                                            onBlur={(e) => handleSave('resend_from_email', e.target.value)}
+                                        />
+                                    </div>
+                                    <p className="text-[10px] text-muted-foreground">Default verified sender: Scriptyn &lt;notifications@notify.scriptlap.net&gt;</p>
                                 </div>
                             </div>
                         </div>

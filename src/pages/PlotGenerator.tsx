@@ -139,9 +139,11 @@ export default function PlotGenerator() {
       setInitialData(data);
       localStorage.removeItem('plotGeneratorData'); // Clean up
 
-      // Adjust default scenes for Skit and Series
+      // Adjust default scenes for Skit, Vertical Drama, and Series
       if (data.scriptType === ScriptType.SKIT) {
         setPlotSettings(prev => ({ ...prev, scenesNumber: 3 }));
+      } else if (data.scriptType === ScriptType.AI_VERTICAL_DRAMA) {
+        setPlotSettings(prev => ({ ...prev, scenesNumber: 10 })); // 8 to 12 distinct shots
       } else if (data.scriptType === ScriptType.TV_SERIES || data.scriptType === ScriptType.WEB_SERIES) {
         setPlotSettings(prev => ({ ...prev, scenesNumber: 13 }));
       }
@@ -239,8 +241,21 @@ export default function PlotGenerator() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error("No session");
 
-      const isSeries = data.scriptType === ScriptType.TV_SERIES || data.scriptType === ScriptType.WEB_SERIES;
+      const isSeries = data.scriptType === ScriptType.TV_SERIES || data.scriptType === ScriptType.WEB_SERIES || data.scriptType === ScriptType.AI_VERTICAL_DRAMA;
+      const isVerticalDrama = data.scriptType === ScriptType.AI_VERTICAL_DRAMA;
       const isSkit = data.scriptType === ScriptType.SKIT;
+
+      const verticalDramaConstraints = isVerticalDrama ? `
+CRITICAL AI VERTICAL DRAMA CONSTRAINTS:
+1. EPISODE FORMAT: 60 to 90 seconds per episode, divided into 8 to 12 distinct shots.
+2. THREE-BEAT ARC PER EPISODE:
+   - Hook (0–5s): Immediate conflict (e.g., an exposed secret, slapped divorce papers, sudden confrontation).
+   - Turn (15–45s): A shift in power dynamic or shocking revelation.
+   - Cliffhanger (50–60s): A question or reaction that forces the viewer to swipe to the next episode.
+3. VERTICAL STAGING RULE: Avoid wide establishing shots with multiple people spread apart. Stick to Medium Close-Ups (MCU), Over-the-Shoulder (OTS), and tight singles, centering characters so faces dominate the phone display.
+4. HIGH TENSION & REVERSALS: High tension, close-up facial reactions, and fast pacing.
+` : '';
+
       const skitConstraints = isSkit ? `
 CRITICAL SKIT CONSTRAINTS:
 1. SMALL CAST: 1-4 characters maximum.
@@ -296,7 +311,7 @@ Briefly describe the season-long character arc for the protagonist and main supp
       for (const scenario of scenarios) {
         const synopsisPrompt = `Create a comprehensive professional treatment for a ${scenario.tone.toLowerCase()} ${data.genre}${scriptTypeText} titled "${data.title}".
 
-${customInstruction ? `\n\nUSER's CUSTOM INSTRUCTION: ${customInstruction}\nMake sure to strictly incorporate the above instruction into this treatment.\n\n` : ''}${industryContext ? `\n${industryContext}\n\nIMPORTANT: Adapt this story to the specified film industry style above. Incorporate appropriate:\n- Language patterns and dialogue styles\n- Cultural references and nuances\n- Story structure conventions\n- Character naming and development\n- Setting and atmosphere specific to this industry\n\n` : ''}${scriptTypeGuidance ? `${scriptTypeGuidance}\n\nIMPORTANT: Structure this treatment according to the script type guidance above. Consider:\n- The unique structural requirements of this format\n- Appropriate pacing and story arc for this type\n- Character development suited to this medium\n- Any format-specific storytelling conventions\n\n` : ''}${skitConstraints}${seasonPlanContext ? `${seasonPlanContext}\n\nIMPORTANT: Use the season plan above to ensure this episode or series treatment fits into the larger narrative arc specified.\n\n` : ''}Story concept: ${data.storyIdea}
+${customInstruction ? `\n\nUSER's CUSTOM INSTRUCTION: ${customInstruction}\nMake sure to strictly incorporate the above instruction into this treatment.\n\n` : ''}${industryContext ? `\n${industryContext}\n\nIMPORTANT: Adapt this story to the specified film industry style above. Incorporate appropriate:\n- Language patterns and dialogue styles\n- Cultural references and nuances\n- Story structure conventions\n- Character naming and development\n- Setting and atmosphere specific to this industry\n\n` : ''}${scriptTypeGuidance ? `${scriptTypeGuidance}\n\nIMPORTANT: Structure this treatment according to the script type guidance above. Consider:\n- The unique structural requirements of this format\n- Appropriate pacing and story arc for this type\n- Character development suited to this medium\n- Any format-specific storytelling conventions\n\n` : ''}${skitConstraints}${verticalDramaConstraints}${seasonPlanContext ? `${seasonPlanContext}\n\nIMPORTANT: Use the season plan above to ensure this episode or series treatment fits into the larger narrative arc specified.\n\n` : ''}Story concept: ${data.storyIdea}
 
 The treatment should be extensive and detailed, including:
 
@@ -682,11 +697,16 @@ Make this treatment comprehensive, engaging, and suitable for ${scenario.descrip
     // Build the scene generation prompt
     const episodeText = episodeInfo ? ` (Episode ${episodeInfo.number}: ${episodeInfo.title})` : '';
     
-    const isSeriesCheck = initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES;
+    const isSeriesCheck = initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES || initialData?.scriptType === ScriptType.AI_VERTICAL_DRAMA;
+    const isVerticalDramaCheck = initialData?.scriptType === ScriptType.AI_VERTICAL_DRAMA;
     const isNollywoodCheck = initialData?.filmIndustry === 'Nollywood';
 
     const dialogueRule = isSeriesCheck 
       ? `\n\nDIALOGUE RULE: Keep dialogues extremely concise, light, and straight to the point. Avoid heavy, draggy, or overly dramatic monologues. Characters must speak realistically with minimal words.` 
+      : '';
+
+    const verticalStagingRule = isVerticalDramaCheck 
+      ? `\n\nVERTICAL STAGING RULE (9:16 MOBILE DISPLAY): Avoid wide establishing shots with multiple people spread apart. Stick to Medium Close-Ups (MCU), Over-the-Shoulder (OTS), and tight singles, centering characters so faces dominate the phone display. Format: 60 to 90 seconds per episode, divided into 8 to 12 distinct shots. Three-Beat Arc: Hook (0–5s: Immediate conflict) -> Turn (15–45s: Power dynamic shift / shocking revelation) -> Cliffhanger (50–60s: Irresistible swipe-to-next question or reaction).` 
       : '';
 
     const nollywoodConstraints = isNollywoodCheck 
@@ -717,7 +737,7 @@ OPENING SCENE RULE: The first scene MUST be a strong, engaging, action-packed an
 
 CHARACTER RULE: Write a character's name in ALL CAPS ONLY the very first time they appear in the ENTIRE script. NEVER add age, description, or any text in brackets after a character's name — not ever, not even on introduction. On all subsequent appearances in ANY episode or scene, write their name normally (not ALL CAPS).${alreadyIntroduced.length > 0 ? `
 
-ALREADY INTRODUCED CHARACTERS (DO NOT re-introduce these with ALL CAPS or brackets — write their names normally every time): ${alreadyIntroduced.join(', ')}` : ''}${dialogueRule}${nollywoodConstraints}
+ALREADY INTRODUCED CHARACTERS (DO NOT re-introduce these with ALL CAPS or brackets — write their names normally every time): ${alreadyIntroduced.join(', ')}` : ''}${dialogueRule}${verticalStagingRule}${nollywoodConstraints}
 
 NO HYPHENS RULE — ABSOLUTE: NEVER use hyphens or dashes (-, –, —) anywhere. Use "..." for pauses, commas for breaks, and rewrite compound words without hyphens.
 
@@ -743,7 +763,7 @@ ${previousBatchTail || "N/A"}
 
 CHARACTER RULE: Write a character's name in ALL CAPS ONLY the very first time they appear in the ENTIRE script. NEVER add age, description, or any text in brackets after a character's name — not ever, not even on introduction. On all subsequent appearances in ANY episode or scene, write their name normally (not ALL CAPS).${alreadyIntroduced.length > 0 ? `
 
-ALREADY INTRODUCED CHARACTERS (DO NOT re-introduce these with ALL CAPS or brackets — write their names normally every time): ${alreadyIntroduced.join(', ')}` : ''}${dialogueRule}${nollywoodConstraints}
+ALREADY INTRODUCED CHARACTERS (DO NOT re-introduce these with ALL CAPS or brackets — write their names normally every time): ${alreadyIntroduced.join(', ')}` : ''}${dialogueRule}${verticalStagingRule}${nollywoodConstraints}
 
 NO HYPHENS RULE — ABSOLUTE: NEVER use hyphens or dashes (-, –, —) anywhere. Use "..." for pauses, commas for breaks, and rewrite compound words without hyphens.
 
@@ -936,7 +956,7 @@ At the end of your response, include a [SUMMARY] tag followed by a 2-sentence su
       return;
     }
 
-    const isSeries = initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES;
+    const isSeries = initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES || initialData?.scriptType === ScriptType.AI_VERTICAL_DRAMA;
 
     // Robust episode array creation with multiple fallbacks
     let episodesToGenerate;
@@ -1503,9 +1523,11 @@ At the end of your response, include a [SUMMARY] tag followed by a 2-sentence su
 
                     <div>
                       <Label>
-                        {(initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES) 
-                          ? "Scenes Per Episode (Max: 24)" 
-                          : "Number of Scenes (Range: 5-150)"}
+                        {initialData?.scriptType === ScriptType.AI_VERTICAL_DRAMA
+                          ? "Shots/Scenes Per Episode (Format: 8-12)"
+                          : (initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES) 
+                            ? "Scenes Per Episode (Max: 24)" 
+                            : "Number of Scenes (Range: 5-150)"}
                       </Label>
                       <div className="flex items-center gap-2 mt-2">
                         <Button
@@ -1520,11 +1542,11 @@ At the end of your response, include a [SUMMARY] tag followed by a 2-sentence su
                         <Input
                           type="number"
                           min="5"
-                          max={(initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES) ? 24 : 150}
+                          max={(initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES || initialData?.scriptType === ScriptType.AI_VERTICAL_DRAMA) ? 24 : 150}
                           value={plotSettings.scenesNumber}
                           onChange={(e) => {
                             let value = parseInt(e.target.value) || 13;
-                            const maxVal = (initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES) ? 24 : 150;
+                            const maxVal = (initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES || initialData?.scriptType === ScriptType.AI_VERTICAL_DRAMA) ? 24 : 150;
                             if (value > maxVal) value = maxVal;
                             setPlotSettings({ ...plotSettings, scenesNumber: value });
                           }}
@@ -1535,16 +1557,16 @@ At the end of your response, include a [SUMMARY] tag followed by a 2-sentence su
                           variant="outline"
                           size="icon"
                           onClick={() => {
-                            const maxVal = (initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES) ? 24 : 150;
+                            const maxVal = (initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES || initialData?.scriptType === ScriptType.AI_VERTICAL_DRAMA) ? 24 : 150;
                             setPlotSettings({ ...plotSettings, scenesNumber: Math.min(maxVal, plotSettings.scenesNumber + 1) });
                           }}
-                          disabled={plotSettings.scenesNumber >= ((initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES) ? 24 : 150)}
+                          disabled={plotSettings.scenesNumber >= ((initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES || initialData?.scriptType === ScriptType.AI_VERTICAL_DRAMA) ? 24 : 150)}
                         >
                           +
                         </Button>
                       </div>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Range: 5-{(initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES) ? 24 : 150} scenes • Current: {plotSettings.scenesNumber} scenes
+                        Range: 5-{(initialData?.scriptType === ScriptType.TV_SERIES || initialData?.scriptType === ScriptType.WEB_SERIES || initialData?.scriptType === ScriptType.AI_VERTICAL_DRAMA) ? 24 : 150} scenes • Current: {plotSettings.scenesNumber} scenes
                       </p>
                     </div>
                   </div>

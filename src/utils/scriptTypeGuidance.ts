@@ -109,6 +109,19 @@ export const tvSeriesStructures: Record<string, EpisodicStructure> = {
         examples: "Castle, The Mentalist, Lucifer, NCIS (later seasons)",
         pros: ["Familiar structure", "Long lifespan potential", "Character depth without alienating casual viewers"],
         cons: ["Risk of formula fatigue", "Character arcs can feel slow"]
+    },
+
+    VERTICAL_DRAMA: {
+        name: "AI Vertical Drama (ReelShort / DramaBox / TikTok)",
+        description: "Vertical short dramas relying on high tension, close-up facial reactions, and fast pacing. 60-90s episodes divided into 8-12 distinct shots.",
+        plotStyle: "Hook (0–5s: Immediate conflict) → Turn (15–45s: Power dynamic shift or shocking revelation) → Cliffhanger (50–60s: Swipe trigger).",
+        sceneStructure: "Format: 60 to 90 seconds per episode, divided into 8 to 12 distinct shots. Vertical Staging Rule: Avoid wide establishing shots with multiple people spread apart. Stick to Medium Close-Ups (MCU), Over-the-Shoulder (OTS), and tight singles, centering characters so faces dominate the phone display.",
+        characterHandling: "High tension, extreme emotional stakes, rapid archetypes, visceral facial reactions dominating the phone display.",
+        continuityLevel: "High - Serialized micro-episodes with cliffhangers forcing the viewer to swipe to the next episode.",
+        bestFor: "ReelShort, DramaBox, TikTok, YouTube Shorts, Kuaishou, Mobile vertical streaming platforms",
+        examples: "The Double Life of My Billionaire Husband, Never Divorce a Secret Heiress, ReelShort/DramaBox serials",
+        pros: ["Addictive hook-and-cliffhanger loops", "Optimized for mobile 9:16 display", "High engagement and bingeability"],
+        cons: ["Requires high-voltage pacing with zero filler"]
     }
 };
 
@@ -259,6 +272,21 @@ const scriptTypeGuidelines: Record<ScriptType, ScriptTypeGuidance> = {
         characterDevelopment: "Deep character development through dialogue and interaction. Characters often face moral or philosophical dilemmas. Transformation shown through speech and action on single stage.",
         sceneGuidance: "Limited locations (often single set or simple changes). Entrances and exits create scene structure. Focus on language, subtext, and live performance dynamics.",
         formatSpecifics: "Stage directions instead of camera directions. (Enter/Exit) notations. Practical staging considerations. Intermission placement if applicable."
+    },
+
+    [ScriptType.AI_VERTICAL_DRAMA]: {
+        structureNotes: "STRUCTURE THE EPISODIC SCRIPT: Vertical short dramas (popular on platforms like ReelShort, DramaBox, and TikTok) rely on high tension, close-up facial reactions, and fast pacing. Format: 60 to 90 seconds per episode, divided into 8 to 12 distinct shots. Three-Beat Arc: Hook (0–5s: Immediate conflict e.g. an exposed secret, slapped divorce papers, sudden confrontation), Turn (15–45s: A shift in power dynamic or shocking revelation), Cliffhanger (50–60s: A question or reaction that forces the viewer to swipe to the next episode).",
+        pacing: "High tension and fast pacing. Relentless forward momentum. Every second counts. Start in media res right at the conflict hook (0-5s). Escalate immediately to the turn, and cut abruptly on a massive cliffhanger.",
+        characterDevelopment: "High-contrast character archetypes (undercover billionaire, cruel stepmother/in-laws, betrayed spouse, secret heir). Express stakes and emotions through sharp confrontations and dramatic facial expressions rather than subtle exposition.",
+        sceneGuidance: "VERTICAL STAGING RULE: Avoid wide establishing shots with multiple people spread apart. Stick to Medium Close-Ups (MCU), Over-the-Shoulder (OTS), and tight singles, centering characters so faces dominate the phone display. Divide the 60-90 second episode into 8 to 12 distinct shots.",
+        formatSpecifics: `CRITICAL VERTICAL DRAMA REQUIREMENTS (9:16 Mobile Format):
+- DURATION: 60 to 90 seconds per episode.
+- SHOTS: 8 to 12 distinct shots per episode.
+- THREE-BEAT ARC:
+  * Hook (0–5s): Immediate conflict (exposed secret, slapped papers, confrontation).
+  * Turn (15–45s): Power dynamic shift or shocking revelation.
+  * Cliffhanger (50–60s): Compelling question/reaction forcing next swipe.
+- STAGING: MCU, OTS, tight singles; faces centered to dominate mobile display; NO wide multi-person shots.`
     }
 };
 
@@ -282,8 +310,8 @@ export function getScriptTypeGuidance(scriptType: ScriptType, episodicStructure?
         guidanceText += `\n**FORMAT SPECIFICS:** ${guidance.formatSpecifics}\n`;
     }
 
-    // Add episodic structure guidance for TV series and Web series
-    if ((scriptType === ScriptType.TV_SERIES || scriptType === ScriptType.TV_PILOT || scriptType === ScriptType.WEB_SERIES) && episodicStructure && tvSeriesStructures[episodicStructure]) {
+    // Add episodic structure guidance for TV series, Web series, and AI Vertical Drama
+    if ((scriptType === ScriptType.TV_SERIES || scriptType === ScriptType.TV_PILOT || scriptType === ScriptType.WEB_SERIES || scriptType === ScriptType.AI_VERTICAL_DRAMA) && episodicStructure && tvSeriesStructures[episodicStructure]) {
         const structure = tvSeriesStructures[episodicStructure];
         guidanceText += `\n### EPISODIC STRUCTURE: ${structure.name}\n\n`;
         guidanceText += `**DESCRIPTION:** ${structure.description}\n\n`;
@@ -311,5 +339,5 @@ export function getScriptTypeContext(scriptType: ScriptType): string {
  * Check if a script type supports episodic structure selection
  */
 export function supportsEpisodicStructure(scriptType: ScriptType): boolean {
-    return scriptType === ScriptType.TV_SERIES || scriptType === ScriptType.TV_PILOT || scriptType === ScriptType.WEB_SERIES;
+    return scriptType === ScriptType.TV_SERIES || scriptType === ScriptType.TV_PILOT || scriptType === ScriptType.WEB_SERIES || scriptType === ScriptType.AI_VERTICAL_DRAMA;
 }

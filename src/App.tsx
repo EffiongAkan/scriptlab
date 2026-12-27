@@ -24,7 +24,6 @@ import IndustryIntegrationPage from "@/pages/IndustryIntegrationPage";
 import VersionControlPage from "@/pages/VersionControlPage";
 import SharedScriptReader from "@/pages/SharedScriptReader";
 import DebugAI from "@/pages/DebugAI";
-import YorubaAudioTranslator from "@/pages/YorubaAudioTranslator";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useEffect } from "react";
@@ -98,20 +97,6 @@ const App = () => {
           <Route
             path="/plot"
             element={<Navigate to="/plot-generator" replace />}
-          />
-          <Route
-            path="/yoruba-subtitles"
-            element={
-              <AuthGuard>
-                <Layout>
-                  <YorubaAudioTranslator />
-                </Layout>
-              </AuthGuard>
-            }
-          />
-          <Route
-            path="/audio-translator"
-            element={<Navigate to="/yoruba-subtitles" replace />}
           />
 
 
